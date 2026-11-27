@@ -149,6 +149,11 @@ textarea{width:100%;min-height:90px;font:500 14px Inter;direction:ltr;padding:10
       <div class="row"><button class="btn" id="resumeBtn">كمّلي من مكانك</button><button class="btn plain" id="resumeDrop">ابدئي من جديد</button></div>
     </div>
     <div class="card">
+      <h3>🔁 مراجعة الأسبوع</h3>
+      <p class="muted tiny" id="wkInfo" style="margin:0 0 10px"></p>
+      <button class="btn" id="wkBtn">ابدئي المراجعة</button>
+    </div>
+    <div class="card">
       <h3>اختاري المادة</h3>
       <div class="subjects" id="subjGrid"></div>
     </div>
@@ -347,7 +352,7 @@ function decodeAttempt(text){const m=String(text).match(/MP1-([A-Za-z0-9_-]+)/);
     total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,wrong:(o.w||[]).filter(x=>typeof x==='string').slice(0,60).map(id=>({id,ans:''})),minutes:+o.mi||null,via:'whatsapp'};}
 function waText(a){const lines=Object.keys(a.perLesson).sort().map(k=>{const x=a.perLesson[k];return `${code(LMAP[k])} ${LMAP[k].ar}: ${x.c}/${x.t}`;});
   return `نتيجة ${a.name} – ${modeName(a.mode)}\nالدرجة: ${a.correct}/${a.total} (${a.pct}%)\n${lines.join('\n')}\n\nالكود:\n${encodeAttempt(a)}`;}
-function modeName(m){ m=String(m||''); if(m==='all'||m==='u1'||m==='u2') m='math:'+m;
+function modeName(m){ m=String(m||''); if(m==='rev:wk') return 'مراجعة الأسبوع (أسئلة مخلوطة)'; if(m==='all'||m==='u1'||m==='u2') m='math:'+m;
   if(m.startsWith('L:')){const l=LMAP[m.slice(2)];return l?`${SMAP[l.subject].ar} · تدريب درس ${code(l)} ${l.ar}`:'تدريب';}
   const [sj,part]=m.split(':'); const x=SMAP[sj]; if(!x) return m;
   return x.ar+' · '+(part==='all'?'امتحان شامل':'امتحان الوحدة '+part.slice(1)); }
@@ -406,18 +411,32 @@ function paintResume(){ const p=loadProgress(), card=$('#resumeCard'); if(!p){ca
 function resume(){ const p=loadProgress(); if(!p) return; const qmap=Object.fromEntries(QUESTIONS.map(q=>[q.id,q]));
   S={mode:p.mode,name:p.name,first:String(p.name).split(/\s+/)[0],practice:p.practice,i:Math.min(p.i||0,p.items.length-1),t0:p.t0||Date.now(),
      items:p.items.map(x=>({q:qmap[x.id],order:x.order,ans:x.ans,checked:!!x.checked}))};
-  curSubj = p.practice ? LMAP[qmap[p.items[0].id].l].subject : String(p.mode).split(':')[0];
+  curSubj = p.practice ? LMAP[qmap[p.items[0].id].l].subject : (SMAP[String(p.mode).split(':')[0]]?String(p.mode).split(':')[0]:null);
   show('vQuiz'); renderQ(); }
 $('#resumeBtn').onclick=resume;
 $('#resumeDrop').onclick=()=>{clearProgress();paintResume();};
+function allAtt(){const BA=(TRACK.results||[]).map(c=>{try{return decodeAttempt(c)}catch(e){return null}}).filter(Boolean);
+  return [...window.attempts,...BA.filter(b=>!window.attempts.some(a=>a.id===b.id))].sort((x,y)=>x.ts<y.ts?-1:1);}
+// weekly mixed review: weak lessons get 3 questions, every other studied lesson 1, up to 15
+function weekQs(){const last={};allAtt().forEach(a=>Object.entries(a.perLesson||{}).forEach(([k,x])=>{if(x.t)last[k]=x.c/x.t*100;}));
+  const ok=q=>{const L=LVL(q.l),v=q.lv||1;return v<=L&&v>=L-1;};
+  const ls=LESSONS.filter(l=>SMAP[l.subject].live&&(last[l.id]!=null||l.plan==='done'||(TRACK.levels||{})[l.id]));
+  const weak=shuffle(ls.filter(l=>last[l.id]!=null&&last[l.id]<85)),rest=shuffle(ls.filter(l=>!weak.includes(l)));
+  const out=[];[...weak.map(l=>[l,3]),...rest.map(l=>[l,1])].forEach(([l,n])=>{if(out.length>=15)return;out.push(...shuffle(QUESTIONS.filter(q=>q.l===l.id&&ok(q))).slice(0,Math.min(n,15-out.length)));});
+  return shuffle(out);}
+function paintWeek(){const wk=allAtt().filter(a=>a.mode==='rev:wk'&&Date.now()-Date.parse(a.ts)<7*864e5).pop();
+  $('#wkInfo').textContent=wk?`خلصتيها ✓ (${wk.correct}/${wk.total}). ممكن تعيديها بأسئلة تانية.`:'مطلوبة مرة في الأسبوع: أسئلة مخلوطة من كل اللي ذاكرتيه، وأكتر من الدروس اللي محتاجة تركيز.';}
+$('#wkBtn').onclick=()=>start('rev:wk');
 function start(mode){
   const name=needName(); if(!name){ show('vHome'); return; }
   let qs;
-  if(mode.startsWith('L:')) qs=QUESTIONS.filter(q=>q.l===mode.slice(2));
+  if(mode==='rev:wk') qs=weekQs();
+  else if(mode.startsWith('L:')) qs=QUESTIONS.filter(q=>q.l===mode.slice(2));
   else { const [sj,part]=mode.split(':'); qs=QUESTIONS.filter(q=>LMAP[q.l].subject===sj && (part==='all' || 'u'+LMAP[q.l].unit===part)); }
   qs=qs.filter(q=>{const L=LVL(q.l),v=q.lv||1;return v<=L && v>=L-1;});
+  if(!qs.length){ show('vHome'); return; }
   const practice = mode.startsWith('L:');
-  curSubj = practice ? LMAP[mode.slice(2)].subject : mode.split(':')[0];
+  curSubj = practice ? LMAP[mode.slice(2)].subject : (SMAP[mode.split(':')[0]]?mode.split(':')[0]:null);
   qs = practice ? shuffle(qs) : qs.slice();
   S={mode,name,first:name.split(/\s+/)[0],practice,i:0,items:qs.map(q=>({q,order:q.t==='mcq'?shuffle(q.o.map((_,k)=>k)):null,ans:null,checked:false})),t0:Date.now()};
   saveProgress(); show('vQuiz'); renderQ();
@@ -551,12 +570,13 @@ $('#impBtn').onclick=async()=>{const msg=$('#impMsg');let a;
   msg.style.color='var(--ok)'; msg.textContent=`✓ اتضافت نتيجة ${a.name}: ${a.correct}/${a.total}`+(ok||STATIC?'':' (على الجهاز ده)'); $('#impText').value='';};
 
 /* ---------- views ---------- */
-function show(id){['vHome','vSubject','vQuiz','vResult','vParent','vPin'].forEach(v=>$('#'+v).classList.toggle('hide',v!==id)); if(id==='vHome') paintResume(); window.scrollTo(0,0);}
+function show(id){['vHome','vSubject','vQuiz','vResult','vParent','vPin'].forEach(v=>$('#'+v).classList.toggle('hide',v!==id)); if(id==='vHome'){ paintResume(); paintWeek(); } window.scrollTo(0,0);}
 function setTab(t){ $('#tabStudent').classList.toggle('on',t==='student'); $('#tabParent').classList.toggle('on',t==='parent');
   if(t==='parent'){ if(!isParent) return; renderParent(); show('vParent'); if(!STATIC) location.hash='progress'; } else { show(S&&!$('#vQuiz').classList.contains('hide')?'vQuiz':'vHome'); if(location.hash) history.replaceState(null,'',location.pathname+location.search); } }
 $('#tabStudent').onclick=()=>{ if(!$('#vQuiz').classList.contains('hide')) return; setTab('student'); };
 $('#tabParent').onclick=()=>{ if(!$('#vQuiz').classList.contains('hide')) return; setTab('parent'); };
 renderParent();
+paintWeek();
 async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('prep1:'+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return 'x'+t;}}
 function openPin(){ const has=!!LS.get('mp1_pin',null);
   $('#pinHint').textContent= has ? 'اكتب الرقم السري.' : 'أول مرة: اختار رقم سري (4 أرقام أو أكتر) هيتطلب منك كل مرة على الجهاز ده.';

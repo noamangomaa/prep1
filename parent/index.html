@@ -117,7 +117,7 @@ function decode(k,text){const m=String(text).match(new RegExp(k.d.prefix+'-([A-Z
   return a;}
 function attemptsOf(k){const loc=LS.get(k.d.key+'_attempts',[]);const base=(k.d.track.results||[]).map(c=>{try{return decode(k,c)}catch(e){return null}}).filter(Boolean);
   return [...loc,...base.filter(b=>!loc.some(a=>a.id===b.id))].sort((x,y)=>x.ts<y.ts?-1:1);}
-function modeName(k,m){m=String(m||'');
+function modeName(k,m){m=String(m||'');if(m==='rev:wk'||m==='WK')return 'مراجعة الأسبوع (مخلوطة)';
   if(k.id==='taleen'){if(m.startsWith('ALL:')){const s=k.SMAP[m.slice(4)];return (s?s.ar:'')+' · التحدي الكبير';}const l=k.LMAP[m];return l?k.SMAP[l.s].ar+' · '+l.ar:m;}
   if(m==='all'||m==='u1'||m==='u2')m='math:'+m;
   if(m.startsWith('L:')){const l=k.LMAP[m.slice(2)];return l?`${k.SMAP[l.s].ar} · تدريب <span class="code">${esc(l.code)}</span> ${esc(l.ar)}`:'تدريب';}

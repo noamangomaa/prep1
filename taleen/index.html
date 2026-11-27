@@ -113,6 +113,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
       <div class="face">👧🏻</div>
       <div><h2>أهلاً يا تالين! 🌸</h2><p id="helloSub">يلا نلعب ونتعلم</p><div class="stars" id="starTotal"></div></div>
     </div>
+    <button class="lesson big" id="wkBtn" style="width:100%;margin-bottom:12px"><div class="ic" style="background:#fff8">🔁</div><div><b>مراجعة الأسبوع</b><small id="wkInfo">كل الألعاب مع بعض – 12 سؤال</small></div></button>
     <div class="grid" id="subjGrid"></div>
   </section>
 
@@ -338,6 +339,9 @@ function paintHome(){
   document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>openSubject(b.dataset.s));
   const total=LESSONS.reduce((n,l)=>n+starsFor(bestPct(l.id)),0);
   $('#starTotal').textContent=total?`⭐ ${total} نجمة`:'';
+  const wk=allAttempts().filter(a=>a.mode==='WK'&&Date.now()-Date.parse(a.ts)<7*864e5).pop();
+  $('#wkInfo').textContent=wk?`خلصتيها ✓ (${'⭐'.repeat(starsFor(wk.pct))}) – ممكن تلعبي تاني`:'مطلوبة الأسبوع ده – 12 سؤال من كل الألعاب';
+  $('#wkBtn').onclick=()=>start('WK');
   $('#helloSub').textContent=pick(['يلا نلعب ونتعلم 🎈','إنتِ شاطرة أوي 🌟','اختاري لعبة وابدئي 💖','جاهزة يا بطلة؟ 🚀']);
 }
 let curSubj=null;
@@ -354,11 +358,14 @@ $('#backHome').onclick=()=>{paintHome();show('vHome');};
 /* ===================== PLAY ===================== */
 let P=null;
 function makeRound(mode){
-  const ids=mode==='ALL'?LESSONS.filter(l=>l.s===curSubj).map(l=>l.id):[mode];
-  const n=mode==='ALL'?ROUND+4:ROUND, qs=[], seen=new Set();
+  let ids=mode==='ALL'?LESSONS.filter(l=>l.s===curSubj).map(l=>l.id):[mode];
+  if(mode==='WK'){const last={};allAttempts().forEach(a=>Object.entries(a.perLesson).forEach(([k,x])=>{if(x.t)last[k]=x.c/x.t*100;}));
+    const weak=LESSONS.filter(l=>last[l.id]!=null&&last[l.id]<85).map(l=>l.id);
+    ids=shuffle([...weak,...shuffle(LESSONS.map(l=>l.id)).slice(0,12-Math.min(weak.length,6))].slice(0,12));}
+  const n=mode==='ALL'||mode==='WK'?ROUND+4:ROUND, qs=[], seen=new Set();
   for(let i=0,tries=0;i<n&&tries<200;tries++){const lid=ids[i%ids.length];const q=GEN[LMAP[lid].g](lid);const k=lid+':'+q.key;
     if(seen.has(k)&&tries<150)continue;seen.add(k);q.lid=lid;qs.push(q);i++;}
-  return mode==='ALL'?shuffle(qs):qs;
+  return mode==='ALL'||mode==='WK'?shuffle(qs):qs;
 }
 function start(mode){P={mode,i:0,qs:makeRound(mode),res:[],t0:Date.now()};show('vPlay');renderQ();}
 function renderQ(){
@@ -393,12 +400,12 @@ function answer(i,btn){
 let advancing=false;
 function nextQ(){if(advancing||!P)return;advancing=true;setTimeout(()=>advancing=false,300);
   if(P.i<P.qs.length-1){P.i++;renderQ();}else finish();}
-$('#quit').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}P=null;openSubject(curSubj);};
+$('#quit').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}const wk=P&&P.mode==='WK';P=null;if(wk||!curSubj){paintHome();show('vHome');}else openSubject(curSubj);};
 
 /* ===================== RESULT ===================== */
 function b64e(s){const by=new TextEncoder().encode(s);let b='';by.forEach(x=>b+=String.fromCharCode(x));return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s);return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)));}
-function modeName(m){if(m.startsWith('ALL:'))return SMAP[m.slice(4)].ar+' · التحدي الكبير';const l=LMAP[m];return l?SMAP[l.s].ar+' · '+(l.sub||l.ar):m;}
+function modeName(m){if(m==='WK')return 'مراجعة الأسبوع (كل الألعاب)';if(m.startsWith('ALL:'))return SMAP[m.slice(4)].ar+' · التحدي الكبير';const l=LMAP[m];return l?SMAP[l.s].ar+' · '+(l.sub||l.ar):m;}
 function encodeAttempt(a){const p={};Object.entries(a.perLesson).forEach(([k,x])=>p[k]=[x.c,x.t]);return 'TK1-'+b64e(JSON.stringify({i:a.id,m:a.mode,s:a.ts,p,w:a.wrong,mi:a.minutes}));}
 function decodeAttempt(t){const m=String(t).match(/TK1-([A-Za-z0-9_-]+)/);if(!m)throw 0;const o=JSON.parse(b64d(m[1]));const per={};let c=0,n=0;
   Object.entries(o.p||{}).forEach(([k,v])=>{if(!LMAP[k]||!Array.isArray(v))return;const tt=Math.max(0,+v[1]||0),cc=Math.max(0,Math.min(+v[0]||0,tt));per[k]={c:cc,t:tt};c+=cc;n+=tt;});
@@ -417,7 +424,7 @@ function finish(){
    <div class="row" style="margin-top:10px"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText(a))}" target="_blank" rel="noopener">واتساب 💬</a></div></div>
    <div class="row"><button class="btn" id="again">العبي تاني 🔁</button><button class="btn ghost" id="toSubj">ألعاب تانية</button></div>`;
   $('#again').onclick=()=>start(a.mode.startsWith('ALL:')?'ALL':a.mode);
-  $('#toSubj').onclick=()=>openSubject(curSubj);
+  $('#toSubj').onclick=()=>{if(a.mode==='WK'||!curSubj){paintHome();show('vHome');}else openSubject(curSubj);};
   show('vResult');confetti(st*12);if(st)yay();speak([[msg,'ar'],['ابعتي النجوم لبابا','ar']]);
 }
 
