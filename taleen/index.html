@@ -161,6 +161,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
       <textarea id="impText"></textarea>
       <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" id="impBtn" style="font-size:15px;padding:10px 18px">إضافة</button><span id="impMsg"></span></div>
     </div>
+    <div class="card"><h2>🔊 صوت تالين</h2><p class="muted" style="margin:0 0 8px" id="vNote"></p><div id="vList"></div></div>
     <div class="card"><h2>خطة التطوير 📈</h2><p class="muted" style="margin:0 0 8px">بعد كل نتيجة بيتحدّث بنك الأسئلة ويركّز على الأضعف. اللعبة اللي توصل 85% أو أكتر بتطلع للمستوى اللي بعده.</p><div id="pPlan"></div></div>
     <div class="card"><h2>مستوى كل لعبة</h2><div id="pLessons"></div></div>
     <div class="card"><h2>الحاجات اللي غلطت فيها</h2><p class="muted" style="margin:0 0 8px">أكتر الحروف/الأرقام اللي محتاجة تكرار.</p><div id="pWeak"></div></div>
@@ -281,7 +282,11 @@ function target(lid,pool,key){const f=(TRACK.focus||{})[lid]||[];const weighted=
 let voices=[];
 function loadVoices(){try{voices=speechSynthesis.getVoices()||[]}catch(e){voices=[]}}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
-function voiceFor(lang){const p=lang==='ar'?['ar-EG','ar-SA','ar']:['en-US','en-GB','en'];for(const c of p){const v=voices.find(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(c.toLowerCase()));if(v)return v;}return null;}
+const isEG=v=>/^ar[-_]EG/i.test(v.lang||'')||/egypt|مصر|salma|shakir/i.test(v.name||'');
+const arVoices=()=>voices.filter(v=>/^ar/i.test(v.lang||'')).sort((a,b)=>isEG(b)-isEG(a));
+function voiceFor(lang){
+  if(lang==='ar'){const want=LS.get('tk_voice',null),w=want&&voices.find(v=>v.name===want);if(w)return w;const eg=voices.find(isEG);if(eg)return eg;}
+  const p=lang==='ar'?['ar-EG','ar-SA','ar']:['en-US','en-GB','en'];for(const c of p){const v=voices.find(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(c.toLowerCase()));if(v)return v;}return null;}
 function speak(parts,done){ // parts: [[text,lang],...]
   if(!('speechSynthesis' in window)){done&&done();return;}
   try{speechSynthesis.cancel();}catch(e){}
@@ -432,7 +437,13 @@ function finish(){
 let isParent=false;
 function lvlc(p){return p>=85?'ok':p>=60?'mid':'bad';}
 function allAttempts(){const BA=(TRACK.results||[]).map(c=>{try{return decodeAttempt(c)}catch(e){return null}}).filter(Boolean);return [...attempts,...BA.filter(b=>!attempts.some(a=>a.id===b.id))].sort((x,y)=>x.ts<y.ts?-1:1);}
-function renderParent(){
+function renderVoices(){loadVoices();const L=arVoices(),cur=voiceFor('ar'),eg=L.some(isEG);
+  $('#vNote').textContent=!L.length?'الجهاز ده مفيهوش صوت عربي. ثبّت «Speech Services by Google» من Play Store وحمّل منه اللغة العربية.':eg?'اختار الصوت اللي تحبه. الأصوات المكتوب جنبها «مصري» بتتكلم باللهجة المصرية.':'الجهاز ده مفيهوش صوت مصري، فبيستخدم صوت عربي عادي. شوف الشرح تحت.';
+  $('#vList').innerHTML=L.map((v,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><label style="flex:1;display:flex;gap:8px;align-items:center"><input type="radio" name="vc" value="${i}" ${cur&&cur.name===v.name?'checked':''}> <span>${esc(v.name)} <small class="muted">${esc(v.lang)}</small> ${isEG(v)?'<span class="pill ok">مصري</span>':''}</span></label><button class="btn ghost" data-vt="${i}" style="padding:4px 12px">جرّب</button></div>`).join('');
+  document.querySelectorAll('[name=vc]').forEach(r=>r.onchange=()=>{LS.set('tk_voice',L[+r.value].name);});
+  document.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{const v=L[+b.dataset.vt];try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('برافو يا تالين! إنتِ شاطرة أوي. فين الأرنب؟');u.voice=v;u.lang=v.lang;u.rate=.85;u.pitch=1.15;speechSynthesis.speak(u);}catch(e){}});}
+if('speechSynthesis' in window) speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',()=>{if(isParent&&!$('#vParent').classList.contains('hide'))renderVoices();});
+function renderParent(){renderVoices();
   const all=allAttempts();
   const LN=['','أساسي','متوسط','متقدم','مراوغة','تفوق'];
   $('#pPlan').innerHTML=`<table><tr><th>اللعبة</th><th>المستوى</th><th>تحديثات</th></tr>${LESSONS.map(l=>{const x=(TRACK.levels||{})[l.id]||{};return `<tr><td>${SMAP[l.s].icon} ${esc(l.sub||l.ar)}</td><td>${x.lv||1} <span class="muted">${LN[x.lv||1]}</span></td><td>${x.upd||0}</td></tr>`}).join('')}</table>`+
