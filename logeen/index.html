@@ -707,5 +707,17 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 })();
 </script>
 <script>if(STATIC&&'serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+<!--UPD-->
+<style>#updBtn{position:fixed;left:14px;bottom:14px;z-index:9999;display:none;align-items:center;gap:8px;border:0;border-radius:999px;
+padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
+#updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
+<button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
+<script>(function(){const BUILD='f90557b61140',b=document.getElementById('updBtn');
+async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;b.style.display=v&&v!==BUILD?'flex':'none';}catch(e){}}
+b.onclick=async()=>{b.textContent='⏳ جاري التحديث…';try{if(window.caches){for(const k of await caches.keys())await caches.delete(k);}
+const rs=navigator.serviceWorker?await navigator.serviceWorker.getRegistrations():[];for(const r of rs)await r.update().catch(()=>{});}catch(e){}
+location.reload();};
+chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});window.addEventListener('online',chk);setInterval(chk,10*60*1000);})();</script>
+<!--/UPD-->
 </body>
 </html>
