@@ -244,7 +244,8 @@ const DATA = {"subjects": [{"id": "math", "ar": "الرياضيات", "en": "Mat
 const STATIC = true; // true on GitHub Pages: no Claude storage, parent page behind a PIN
 const TRACK = {
  "results": [
-  "MP1-eyJpIjoiYW13ZGp0eHAzOHgxeiIsIm4iOiLZhtmI2LHZitmGIiwibSI6Ikw6UzEtMyIsInMiOiIyMDI2LTExLTEyVDEyOjUzOjM0LjU1MVoiLCJwIjp7IlMxLTMiOlsxLDddfSwidyI6WyJzMzAzIiwiczMwMSIsInMzMDYiLCJzMzA0IiwiczMwMiIsInMzMDciXSwibWkiOjF9"
+  "MP1-eyJpIjoiYW13ZGp0eHAzOHgxeiIsIm4iOiLZhtmI2LHZitmGIiwibSI6Ikw6UzEtMyIsInMiOiIyMDI2LTExLTEyVDEyOjUzOjM0LjU1MVoiLCJwIjp7IlMxLTMiOlsxLDddfSwidyI6WyJzMzAzIiwiczMwMSIsInMzMDYiLCJzMzA0IiwiczMwMiIsInMzMDciXSwibWkiOjF9",
+  "MP1-eyJpIjoiYW14NTlkNHFmNGZteCIsIm4iOiLZhtmI2LHZitmGIiwibSI6ImFyYjp1MSIsInMiOiIyMDI2LTEyLTAxVDIyOjE4OjA3LjI4N1oiLCJwIjp7Ik4tQTEtMSI6WzEsNl0sIk4tQTEtMiI6WzAsNV0sIk4tQTEtMyI6WzAsNl0sIk4tQTEtNCI6WzAsNl19LCJ3IjpbIm5hMTAxIiwibmExMDIiLCJuYTEwNCIsIm5hMTA1IiwibmExMDYiLCJuYTIwMSIsIm5hMjAyIiwibmEyMDMiLCJuYTIwNCIsIm5hMjA1IiwibmEzMDEiLCJuYTMwMiIsIm5hMzAzIiwibmEzMDQiLCJuYTMwNSIsIm5hMzA2IiwibmE0MDEiLCJuYTQwMiIsIm5hNDAzIiwibmE0MDQiLCJuYTQwNSIsIm5hNDA2Il0sIm1pIjoxfQ"
  ],
  "levels": {
   "S1-3": {
@@ -264,6 +265,10 @@ const TRACK = {
   {
    "d": "2026-11-19",
    "note": "تحديث الماث على أسلوب مراجعة نوفمبر (م. فاطمة علي): 71 سؤال جديد بنفس الأنماط وبأرقام مختلفة — مسائل كلامية، مجموعة الحل في N وZ وQ (ومنها ∅)، أسئلة «الأسرع»، و12 سؤال برسومات (زوايا، متوازيين، مثلث، رباعي). اتفتحت الهندسة 4-1 لـ 4-4 لأنها في مقرر نوفمبر."
+  },
+  {
+   "d": "2026-12-04",
+   "note": "عربي امتحان الوحدة 1: 1/23 – اتحل في دقيقة واحدة (أقل من 3 ثواني للسؤال)، فالنتيجة دي مش مقياس حقيقي ومش هتغيّر مستوى الدروس. مطلوب تعيد الامتحان بتركيز."
   }
  ]
 }; // Claude's development plan: levels, update log, results received on WhatsApp
@@ -423,7 +428,7 @@ $('#resumeDrop').onclick=()=>{clearProgress();paintResume();};
 function allAtt(){const BA=(TRACK.results||[]).map(c=>{try{return decodeAttempt(c)}catch(e){return null}}).filter(Boolean);
   return [...window.attempts,...BA.filter(b=>!window.attempts.some(a=>a.id===b.id))].sort((x,y)=>x.ts<y.ts?-1:1);}
 // weekly mixed review: weak lessons get 3 questions, every other studied lesson 1, up to 15
-function weekQs(){const last={};allAtt().forEach(a=>Object.entries(a.perLesson||{}).forEach(([k,x])=>{if(x.t)last[k]=x.c/x.t*100;}));
+function weekQs(){const last={};allAtt().filter(a=>!(a.minutes!=null&&a.total>0&&a.minutes*60/a.total<5)).forEach(a=>Object.entries(a.perLesson||{}).forEach(([k,x])=>{if(x.t)last[k]=x.c/x.t*100;}));
   const ok=q=>{const L=LVL(q.l),v=q.lv||1;return v<=L&&v>=L-1;};
   const ls=LESSONS.filter(l=>SMAP[l.subject].live&&(last[l.id]!=null||l.plan==='done'||(TRACK.levels||{})[l.id]));
   const weak=shuffle(ls.filter(l=>last[l.id]!=null&&last[l.id]<85)),rest=shuffle(ls.filter(l=>!weak.includes(l)));
