@@ -98,6 +98,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
 .tabs{display:flex;gap:6px}
 .tabs button{border:0;background:#fff;border-radius:99px;padding:6px 12px;font:800 13px Cairo;cursor:pointer}
 .tabs button.on{background:var(--purple);color:#fff}
+.bdg{display:block;font:800 12px Cairo,sans-serif;border-radius:99px;padding:1px 8px;margin-bottom:2px;white-space:nowrap;text-align:center}.bdg.nw{background:#EEF2FF;color:#4338CA}.bdg.up{background:#E0F2FE;color:#0369A1}.bdg.ag{background:#FFF4DC;color:#B45309}
 </style>
 </head>
 <body>
@@ -227,6 +228,7 @@ const THINGS=['🍎','⭐','🐟','🎈','🌸','🐞','🍓','🚗','🐥','⚽
 const NUM_EN=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
 
 /* Claude's development plan. levels: lesson -> {lv, upd}. focus: lesson -> targets to repeat more. results: WhatsApp codes received */
+const LUPD={"M1": "2026-11-19T16:03:34.999Z", "M3": "2026-11-19T15:55:00.999Z"}; // when each game last changed
 const TRACK={
  "results": [
   "TK1-eyJpIjoiYW13bnFlOGIxam92aCIsIm0iOiJNMyIsInMiOiIyMDI2LTExLTE5VDE1OjU1OjAwLjg3N1oiLCJwIjp7Ik0zIjpbOCw4XX0sInciOltdLCJtaSI6Mn0",
@@ -350,10 +352,15 @@ function paintHome(){
   $('#helloSub').textContent=pick(['يلا نلعب ونتعلم 🎈','إنتِ شاطرة أوي 🌟','اختاري لعبة وابدئي 💖','جاهزة يا بطلة؟ 🚀']);
 }
 let curSubj=null;
+// little tag on each game: never played / changed since her last go / play again
+function gameState(lid){const at=allAttempts().filter(a=>a.perLesson&&a.perLesson[lid]&&a.perLesson[lid].t);
+  if(!at.length) return {c:'nw',t:'🆕 جديدة'};const last=at[at.length-1],x=last.perLesson[lid],p=x.c/x.t*100;
+  if(LUPD[lid]&&last.ts<LUPD[lid]) return {c:'up',t:'🔄 اتجددت'};
+  if(p<85) return {c:'ag',t:'💪 العبيها تاني'};return null;}
 function openSubject(id){curSubj=id;const s=SMAP[id];
   const ls=LESSONS.filter(l=>l.s===id);
   $('#lessonList').innerHTML=`<div class="card" style="text-align:center;margin:0;background:${s.color};color:#fff"><div style="font-size:44px">${s.icon}</div><b style="font-size:24px">${esc(s.ar)}</b></div>`+
-    ls.map(l=>{const st=starsFor(bestPct(l.id));return `<button class="lesson" data-l="${l.id}"><div class="ic" style="background:${l.bg}">${l.icon}</div><div><b ${/[A-Za-z]/.test(l.ar)?'style="font-family:\'Baloo 2\'"':''}>${esc(l.ar)}</b>${l.sub?`<small>${esc(l.sub)}</small>`:''}</div><span class="st">${st?'⭐'.repeat(st)+'<span style="opacity:.25">'+'⭐'.repeat(3-st)+'</span>':''}</span></button>`;}).join('')+
+    ls.map(l=>{const st=starsFor(bestPct(l.id)),bd=gameState(l.id);return `<button class="lesson" data-l="${l.id}"><div class="ic" style="background:${l.bg}">${l.icon}</div><div><b ${/[A-Za-z]/.test(l.ar)?'style="font-family:\'Baloo 2\'"':''}>${esc(l.ar)}</b>${l.sub?`<small>${esc(l.sub)}</small>`:''}</div><span class="st">${bd?`<span class="bdg ${bd.c}">${bd.t}</span>`:''}${st?'⭐'.repeat(st)+'<span style="opacity:.25">'+'⭐'.repeat(3-st)+'</span>':''}</span></button>`;}).join('')+
     `<button class="lesson big" data-l="ALL"><div class="ic" style="background:#fff8">🏆</div><div><b>التحدي الكبير</b><small>كل الألعاب مع بعض – ${ROUND+4} سؤال</small></div></button>`;
   document.querySelectorAll('.lesson').forEach(b=>b.onclick=()=>start(b.dataset.l));
   show('vSubject');
@@ -478,7 +485,7 @@ paintHome();chk();
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='747d683aa2a6',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='487f3484df7a',b=document.getElementById('updBtn');
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;b.style.display=v&&v!==BUILD?'flex':'none';}catch(e){}}
 b.onclick=async()=>{b.textContent='⏳ جاري التحديث…';try{if(window.caches){for(const k of await caches.keys())await caches.delete(k);}
 const rs=navigator.serviceWorker?await navigator.serviceWorker.getRegistrations():[];for(const r of rs)await r.update().catch(()=>{});}catch(e){}
