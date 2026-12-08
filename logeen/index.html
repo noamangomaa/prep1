@@ -217,7 +217,7 @@ h2{font-size:23px}
   <!-- RESULT -->
   <section id="vResult" class="hide"></section>
   <section id="vPiggy" class="hide"><div class="card" style="text-align:center"><div style="font-size:54px">🏺</div><h2 style="margin:4px 0">حصالتي</h2>
-    <div style="font:800 34px Cairo;color:#B45309" id="pigTotal"></div><p class="muted tiny" style="margin:6px 0 0">كل اختبار تخلّصيه = 10 جنيه 💰<br>لو عدتي نفس الاختبار، بتاخدي عليه تاني بس لما ينزله أسئلة جديدة 🔄<br>مراجعة الأسبوع = 10 جنيه مرة كل أسبوع</p></div>
+    <div style="font:800 34px Cairo;color:#B45309" id="pigTotal"></div><p class="muted tiny" style="margin:6px 0 0">كل اختبار تخلّصيه = لحد 10 جنيه 💰 على قد إجاباتك الصح (4 من 5 = 8 جنيه)<br>لو عدتي نفس الاختبار، بتاخدي عليه تاني بس لما ينزله أسئلة جديدة 🔄<br>مراجعة الأسبوع = 10 جنيه مرة كل أسبوع</p></div>
     <div class="card"><h3>كسبتي الفلوس دي من:</h3><div id="pigList"></div></div>
     <button class="btn" id="pigBack" style="width:100%">رجوع</button></section>
 <button class="piggy" id="piggyBtn" type="button" aria-label="حصالتي"><svg viewBox="0 0 100 112" width="72" height="81">
@@ -507,12 +507,12 @@ function piggy(extra){ let list=allAtt(); if(extra&&!list.some(a=>a.id===extra.i
     if(m==='rev:wk'){ const w=pigWeek(a.ts); ok=lastPaid[m]!==w; if(ok) lastPaid[m]=w; }
     else { const prev=lastPaid[m]; const ups=pigLessons(m).flatMap(l=>LHIST[l]||[]);
       ok=prev==null||ups.some(u=>u>prev&&u<=a.ts); if(ok) lastPaid[m]=a.ts; }
-    items.push({a,amt:ok?PIG_RATE:0});});
+    items.push({a,amt:ok?Math.round(PIG_RATE*a.correct/a.total):0,max:ok?PIG_RATE:0});});
   return {total:items.reduce((s,x)=>s+x.amt,0),items}; }
 function paintPiggy(){ $('#pigAmt').textContent=piggy().total; }
 function openPiggy(){ const P=piggy(); $('#pigTotal').textContent=P.total+' جنيه';
-  const paid=P.items.filter(x=>x.amt).reverse();
-  $('#pigList').innerHTML=paid.length?paid.map(x=>`<div class="row"><span>${modeName(x.a.mode)}<br><small class="muted">${fmtDate(x.a.ts)}</small></span><b style="color:#B45309;white-space:nowrap">+${x.amt} ج</b></div>`).join(''):'<p class="muted">لسه فاضية… حلّي أول اختبار وتبدأ تتملي 💪</p>';
+  const paid=P.items.filter(x=>x.max).reverse();
+  $('#pigList').innerHTML=paid.length?paid.map(x=>`<div class="row"><span>${modeName(x.a.mode)}<br><small class="muted">${fmtDate(x.a.ts)}</small></span><b style="color:#B45309;white-space:nowrap">+${x.amt} ج${x.amt<x.max?`<br><small class="muted" style="font-weight:600">من ${x.max}</small>`:''}</b></div>`).join(''):'<p class="muted">لسه فاضية… حلّي أول اختبار وتبدأ تتملي 💪</p>';
   show('vPiggy'); }
 $('#piggyBtn').onclick=openPiggy; $('#pigBack').onclick=()=>show('vHome');
 /* ---------- home ---------- */
@@ -651,10 +651,10 @@ async function finish(){
     total:S.items.length, correct, pct:Math.round(correct/S.items.length*100), perLesson:per, wrong, minutes:Math.max(1,Math.round((Date.now()-S.t0)/60000))};
   clearProgress(); lastResult=a; renderResult(a);
   const won=piggy(a).items.find(x=>x.a.id===a.id), fastA=a.minutes*60/a.total<5;
-  $('#vResult').insertAdjacentHTML('afterbegin', won&&won.amt?`<div class="pigwin yes">💰 +${won.amt} جنيه اتضافوا لحصالتك! 🎉</div>`:
+  $('#vResult').insertAdjacentHTML('afterbegin', won&&won.max?`<div class="pigwin yes">💰 +${won.amt} جنيه اتضافوا لحصالتك! ${won.amt===won.max?'🎉 خدتي الـ 10 كاملين':`<br><small style="font-weight:600">كان ممكن تاخدي ${won.max}، بس خسرتي ${won.max-won.amt} ${won.max-won.amt===1?'جنيه':'جنيه'} علشان الأسئلة الغلط 😕 ركّزي المرة الجاية!</small>`}</div>`:
     `<div class="pigwin no">💰 ${fastA?'الاختبار اتحل بسرعة أوي، فمش هيتحسب في الحصالة. اقري الأسئلة كويس المرة الجاية 🙂':'الاختبار ده اتحسبلك قبل كده. هتاخدي عليه تاني لما ينزله أسئلة جديدة 🔄'}</div>`);
   show('vResult');
-  await store.saveAttempt(a); paintPiggy(); if(won&&won.amt){const b=$('#piggyBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}
+  await store.saveAttempt(a); paintPiggy(); if(won&&won.max){const b=$('#piggyBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}
 }
 
 /* ---------- result ---------- */
@@ -771,7 +771,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='b19c05f0ba8b',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='eee932c32de7',b=document.getElementById('updBtn');
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;b.style.display=v&&v!==BUILD?'flex':'none';}catch(e){}}
 b.onclick=async()=>{b.textContent='⏳ جاري التحديث…';try{if(window.caches){for(const k of await caches.keys())await caches.delete(k);}
 const rs=navigator.serviceWorker?await navigator.serviceWorker.getRegistrations():[];for(const r of rs)await r.update().catch(()=>{});}catch(e){}

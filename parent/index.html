@@ -143,7 +143,7 @@ function piggy(k){ if(!k.d.lhist) return null; const LH=k.d.lhist;
   attemptsOf(k).filter(a=>a.ts>=PIG_START&&a.total>0&&!fast(a)).forEach(a=>{const m=String(a.mode||'');let ok;
     if(m==='rev:wk'){const w=wk(a.ts);ok=last[m]!==w;if(ok)last[m]=w;}
     else{const pv=last[m],ups=les(m).flatMap(l=>LH[l]||[]);ok=pv==null||ups.some(u=>u>pv&&u<=a.ts);if(ok)last[m]=a.ts;}
-    if(ok)tot+=10;});
+    if(ok)tot+=Math.round(10*a.correct/a.total);});
   return tot;}
 function summary(k){const all=attemptsOf(k),h=hist(all.filter(a=>!fast(a))),ids=Object.keys(h);
   const lasts=ids.map(id=>h[id][h[id].length-1]);
@@ -209,7 +209,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='f2d58091e776',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='c0dfa3db2508',b=document.getElementById('updBtn');
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;b.style.display=v&&v!==BUILD?'flex':'none';}catch(e){}}
 b.onclick=async()=>{b.textContent='⏳ جاري التحديث…';try{if(window.caches){for(const k of await caches.keys())await caches.delete(k);}
 const rs=navigator.serviceWorker?await navigator.serviceWorker.getRegistrations():[];for(const r of rs)await r.update().catch(()=>{});}catch(e){}
