@@ -595,12 +595,12 @@ function lessonState(lid){const at=allAtt().filter(a=>!(a.minutes!=null&&a.total
   if(p<85) return {c:'mid',t:'💪 محتاج تدريب · '+p+'%'};
   return {c:'ok',t:'⭐ '+p+'%'};}
 /* ---------- piggy bank: 10 EGP per finished test; the same test pays again only after it gets new questions ---------- */
-const PIG_RATE=10, PIG_START='2026-12-07T21:00:00Z'; // agreement started 8 Dec 2026 (Riyadh)
+const PIG_RATE=10, PIG_START='2026-12-07T21:00:00Z', PIG_END='2027-01-22T21:00:00Z'; // first-term agreement: 8 Dec 2026 until the mid-year break (23 Jan 2027, Riyadh)
 function pigLessons(m){ if(m.startsWith('L:')) return [m.slice(2)]; const [sj,part]=m.split(':'); if(!SMAP[sj]) return [];
   return LESSONS.filter(l=>l.subject===sj&&(part==='all'||'u'+l.unit===part)).map(l=>l.id); }
 function pigWeek(ts){ return Math.floor((Date.parse(ts)+3*36e5-Date.UTC(2026,0,3))/(7*864e5)); } // weeks start Saturday
 function piggy(extra){ let list=allAtt(); if(extra&&!list.some(a=>a.id===extra.id)) list=[...list,extra];
-  list=list.filter(a=>a.ts>=PIG_START&&a.total>0&&!(a.minutes!=null&&a.minutes*60/a.total<5)).sort((x,y)=>x.ts<y.ts?-1:1);
+  list=list.filter(a=>a.ts>=PIG_START&&a.ts<PIG_END&&a.total>0&&!(a.minutes!=null&&a.minutes*60/a.total<5)).sort((x,y)=>x.ts<y.ts?-1:1);
   const lastPaid={},items=[];
   list.forEach(a=>{const m=String(a.mode||''); let ok;
     if(m==='rev:wk'){ const w=pigWeek(a.ts); ok=lastPaid[m]!==w; if(ok) lastPaid[m]=w; }
@@ -751,7 +751,7 @@ async function finish(){
   clearProgress(); lastResult=a; renderResult(a);
   const won=piggy(a).items.find(x=>x.a.id===a.id), fastA=a.minutes*60/a.total<5;
   $('#vResult').insertAdjacentHTML('afterbegin', won&&won.max?`<div class="pigwin yes">💰 +${won.amt} جنيه اتضافوا لحصالتك! ${won.amt===won.max?'🎉 خدتي الـ 10 كاملين':`<br><small style="font-weight:600">كان ممكن تاخدي ${won.max}، بس خسرتي ${won.max-won.amt} ${won.max-won.amt===1?'جنيه':'جنيه'} علشان الأسئلة الغلط 😕 ركّزي المرة الجاية!</small>`}</div>`:
-    `<div class="pigwin no">💰 ${fastA?'الاختبار اتحل بسرعة أوي، فمش هيتحسب في الحصالة. اقري الأسئلة كويس المرة الجاية 🙂':'الاختبار ده اتحسبلك قبل كده. هتاخدي عليه تاني لما ينزله أسئلة جديدة 🔄'}</div>`);
+    `<div class="pigwin no">💰 ${a.ts>=PIG_END?'الحصالة مقفولة دلوقتي لحد ما بابا يتفق معاكي على نظام الترم التاني 🔒':fastA?'الاختبار اتحل بسرعة أوي، فمش هيتحسب في الحصالة. اقري الأسئلة كويس المرة الجاية 🙂':'الاختبار ده اتحسبلك قبل كده. هتاخدي عليه تاني لما ينزله أسئلة جديدة 🔄'}</div>`);
   show('vResult');
   await store.saveAttempt(a); paintPiggy(); if(won&&won.max){const b=$('#piggyBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}
 }
@@ -870,7 +870,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='a9aa475edad2',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='b3aa90b16362',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
