@@ -117,7 +117,7 @@ function decode(k,text){const m=String(text).match(new RegExp(k.d.prefix+'-([A-Z
   const id=String(o.i||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)||('a'+Date.now().toString(36));
   const ts=isNaN(Date.parse(o.s))?new Date().toISOString():new Date(o.s).toISOString();
   const w=(o.w||[]).filter(x=>typeof x==='string').slice(0,60);
-  const a={id,mode:String(o.m||''),ts,total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,minutes:+o.mi||null};
+  const a={id,mode:String(o.m||''),ts,total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,minutes:+o.mi||null};if(o.g===0)a.pig=0;
   if(k.id==='taleen')a.wrong=w;else{a.name=String(o.n||'').slice(0,40);a.wrong=w.map(x=>({id:x,ans:''}));a.via='whatsapp';}
   return a;}
 function attemptsOf(k){const loc=LS.get(k.d.key+'_attempts',[]);const base=(k.d.track.results||[]).map(c=>{try{return decode(k,c)}catch(e){return null}}).filter(Boolean);
@@ -141,6 +141,7 @@ function piggy(k){ if(!k.d.lhist) return null; const LH=k.d.lhist;
   const wk=ts=>Math.floor((Date.parse(ts)+3*36e5-Date.UTC(2026,0,3))/(7*864e5));
   const last={};let tot=0;
   attemptsOf(k).filter(a=>a.ts>=PIG_START&&a.ts<PIG_END&&a.total>0&&!fast(a)).forEach(a=>{const m=String(a.mode||'');let ok;
+    if(a.pig===0)return;
     if(m==='rev:wk'){const w=wk(a.ts);ok=last[m]!==w;if(ok)last[m]=w;}
     else{const pv=last[m],ups=les(m).flatMap(l=>LH[l]||[]);ok=pv==null||ups.some(u=>u>pv&&u<=a.ts);if(ok)last[m]=a.ts;}
     if(ok)tot+=Math.round(10*a.correct/a.total);});
@@ -209,7 +210,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='f1bcdc840d70',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='48eed102259d',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}

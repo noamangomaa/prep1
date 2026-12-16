@@ -165,7 +165,7 @@ h2{font-size:23px}
     </div>
     <div class="card share hide" id="resumeCard">
       <h3>⏸️ عندك امتحان لسه ما خلصش</h3>
-      <p class="muted tiny" id="resumeInfo" style="margin:0 0 10px"></p>
+      <p class="muted tiny" id="resumeInfo" style="margin:0 0 4px"></p><p class="tiny" style="margin:0 0 10px;color:var(--bad)">⚠️ لو بدأتي الاختبار ده من جديد، مش هيتحسب في الحصالة. كمّلي من مكانك.</p>
       <div class="row"><button class="btn" id="resumeBtn">كمّلي من مكانك</button><button class="btn plain" id="resumeDrop">ابدئي من جديد</button></div>
     </div>
     <div class="card">
@@ -617,14 +617,14 @@ function fmtDate(iso){try{return new Date(iso).toLocaleString('ar-EG',{day:'nume
 function b64e(str){const by=new TextEncoder().encode(str);let b='';by.forEach(x=>b+=String.fromCharCode(x));return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s);return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)));}
 function encodeAttempt(a){const p={};Object.entries(a.perLesson).forEach(([k,x])=>p[k]=[x.c,x.t]);
-  return 'LG3-'+b64e(JSON.stringify({i:a.id,n:a.name,m:a.mode,s:a.ts,p,w:a.wrong.map(w=>w.id),mi:a.minutes}));}
+  return 'LG3-'+b64e(JSON.stringify({i:a.id,n:a.name,m:a.mode,s:a.ts,p,w:a.wrong.map(w=>w.id),mi:a.minutes,g:a.pig===0?0:undefined}));}
 function decodeAttempt(text){const m=String(text).match(/LG3-([A-Za-z0-9_-]+)/);if(!m) throw new Error('nocode');
   const o=JSON.parse(b64d(m[1]));const per={};let c=0,t=0;
   Object.entries(o.p||{}).forEach(([k,v])=>{if(!LMAP[k]||!Array.isArray(v))return;const cc=Math.max(0,Math.min(+v[0]||0,+v[1]||0)),tt=Math.max(0,+v[1]||0);per[k]={c:cc,t:tt};c+=cc;t+=tt;});
   if(!t) throw new Error('empty');
   const id=String(o.i||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)||('a'+Date.now().toString(36));
   return {id,name:String(o.n||'').slice(0,40),mode:String(o.m||''),ts:isNaN(Date.parse(o.s))?new Date().toISOString():new Date(o.s).toISOString(),
-    total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,wrong:(o.w||[]).filter(x=>typeof x==='string').slice(0,60).map(id=>({id,ans:''})),minutes:+o.mi||null,via:'whatsapp'};}
+    total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,wrong:(o.w||[]).filter(x=>typeof x==='string').slice(0,60).map(id=>({id,ans:''})),minutes:+o.mi||null,pig:o.g===0?0:undefined,via:'whatsapp'};}
 function waText(a){const lines=Object.keys(a.perLesson).sort().map(k=>{const x=a.perLesson[k];return `${code(LMAP[k])} ${LMAP[k].ar}: ${x.c}/${x.t}`;});
   return `نتيجة ${a.name} – ${modeName(a.mode)}\nالدرجة: ${a.correct}/${a.total} (${a.pct}%)\n${lines.join('\n')}\n\nالكود:\n${encodeAttempt(a)}`;}
 function modeName(m){ m=String(m||''); if(m==='rev:wk') return 'مراجعة الأسبوع (أسئلة مخلوطة)'; if(m==='all'||m==='u1'||m==='u2') m='math:'+m;
@@ -648,7 +648,7 @@ function pigWeek(ts){ return Math.floor((Date.parse(ts)+3*36e5-Date.UTC(2026,0,3
 function piggy(extra){ let list=allAtt(); if(extra&&!list.some(a=>a.id===extra.id)) list=[...list,extra];
   list=list.filter(a=>a.ts>=PIG_START&&a.ts<PIG_END&&a.total>0&&!(a.minutes!=null&&a.minutes*60/a.total<5)).sort((x,y)=>x.ts<y.ts?-1:1);
   const lastPaid={},items=[];
-  list.forEach(a=>{const m=String(a.mode||''); let ok;
+  list.forEach(a=>{const m=String(a.mode||''); let ok; if(a.pig===0){items.push({a,amt:0,max:0,again:1});return;}
     if(m==='rev:wk'){ const w=pigWeek(a.ts); ok=lastPaid[m]!==w; if(ok) lastPaid[m]=w; }
     else { const prev=lastPaid[m]; const ups=pigLessons(m).flatMap(l=>LHIST[l]||[]);
       ok=prev==null||ups.some(u=>u>prev&&u<=a.ts); if(ok) lastPaid[m]=a.ts; }
@@ -702,6 +702,10 @@ $('#backHome').onclick=()=>show('vHome');
 /* ---------- quiz ---------- */
 let S=null, lastResult=null;
 const PKEY='lg_progress';
+// anti-cheat: only the FIRST start of a test (for the current version of its questions) can earn money.
+// Leaving a test after seeing the right answers and starting it again does not pay until new questions come.
+const SKEY='lg_starts';
+function pigVer(m){ if(m==='rev:wk') return 'w'+pigWeek(new Date().toISOString()); const u=pigLessons(m).flatMap(l=>LHIST[l]||[]).sort(); return u.length?u[u.length-1]:''; }
 function saveProgress(){ if(!S) return; LS.set(PKEY,{mode:S.mode,name:S.name,practice:S.practice,i:S.i,t0:S.t0,saved:Date.now(),
   items:S.items.map(it=>({id:it.q.id,order:it.order,ans:it.ans,checked:it.checked}))}); }
 function clearProgress(){ try{localStorage.removeItem(PKEY)}catch(e){} }
@@ -744,6 +748,7 @@ function start(mode){
   curSubj = practice ? LMAP[mode.slice(2)].subject : (SMAP[mode.split(':')[0]]?mode.split(':')[0]:null);
   qs = practice ? shuffle(qs) : qs.slice();
   S={mode,name,first:name.split(/\s+/)[0],practice,i:0,items:qs.map(q=>({q,order:q.t==='mcq'?lastAll(q,shuffle(q.o.map((_,k)=>k))):null,ans:null,checked:false})),t0:Date.now()};
+  {const st=LS.get(SKEY,{}),v=pigVer(mode); if(!st[mode]||st[mode].v!==v){st[mode]={v,t0:S.t0};LS.set(SKEY,st);}}
   saveProgress(); show('vQuiz'); renderQ();
 }
 function renderQ(){
@@ -794,10 +799,11 @@ async function finish(){
   S.items.forEach(it=>{ const q=it.q; per[q.l]=per[q.l]||{c:0,t:0}; per[q.l].t++; const ok=isRight(q,it.ans); if(ok){per[q.l].c++;correct++;} else wrong.push({id:q.id,ans:it.ans==null?'':(q.t==='mcq'?q.o[it.ans]:String(it.ans))}); });
   const a={id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:S.name, mode:S.mode, ts:new Date().toISOString(),
     total:S.items.length, correct, pct:Math.round(correct/S.items.length*100), perLesson:per, wrong, minutes:Math.max(1,Math.round((Date.now()-S.t0)/60000))};
+  {const st=LS.get(SKEY,{})[S.mode]; if(st&&st.t0!==S.t0) a.pig=0;}
   clearProgress(); lastResult=a; renderResult(a);
   const won=piggy(a).items.find(x=>x.a.id===a.id), fastA=a.minutes*60/a.total<5;
   $('#vResult').insertAdjacentHTML('afterbegin', won&&won.max?`<div class="pigwin yes">💰 +${won.amt} جنيه اتضافوا لحصالتك! ${won.amt===won.max?'🎉 خدتي الـ 10 كاملين':`<br><small style="font-weight:600">كان ممكن تاخدي ${won.max}، بس خسرتي ${won.max-won.amt} ${won.max-won.amt===1?'جنيه':'جنيه'} علشان الأسئلة الغلط 😕 ركّزي المرة الجاية!</small>`}</div>`:
-    `<div class="pigwin no">💰 ${a.ts>=PIG_END?'الحصالة مقفولة دلوقتي لحد ما بابا يتفق معاكي على نظام الترم التاني 🔒':fastA?'الاختبار اتحل بسرعة أوي، فمش هيتحسب في الحصالة. اقري الأسئلة كويس المرة الجاية 🙂':'الاختبار ده اتحسبلك قبل كده. هتاخدي عليه تاني لما ينزله أسئلة جديدة 🔄'}</div>`);
+    `<div class="pigwin no">💰 ${won&&won.again?'الاختبار ده اتفتح قبل كده وما اتكمّلش، فمش هيتحسب في الحصالة لحد ما ينزله أسئلة جديدة 🔄. أول مرة تفتحي اختبار، كمّليه للآخر 🙂':a.ts>=PIG_END?'الحصالة مقفولة دلوقتي لحد ما بابا يتفق معاكي على نظام الترم التاني 🔒':fastA?'الاختبار اتحل بسرعة أوي، فمش هيتحسب في الحصالة. اقري الأسئلة كويس المرة الجاية 🙂':'الاختبار ده اتحسبلك قبل كده. هتاخدي عليه تاني لما ينزله أسئلة جديدة 🔄'}</div>`);
   show('vResult');
   await store.saveAttempt(a); paintPiggy(); if(won&&won.max){const b=$('#piggyBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}
 }
@@ -916,7 +922,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='6eb14eb27b7c',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='8d1ca38ccf2d',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
