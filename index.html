@@ -846,8 +846,6 @@ function openLesson(lid){
   if(x.steps&&x.steps.length) h+=`<h4 style="margin:12px 0 4px">🪜 خطوة بخطوة</h4><ol class="ex-step" dir="auto">${x.steps.map(s=>`<li dir="auto" style="text-align:start">${add(s)}</li>`).join('')}</ol>`;
   if(x.ex&&x.ex.length){h+=`<h4 style="margin:12px 0 4px">✍️ أمثلة محلولة</h4>`;x.ex.forEach((e,i)=>{say.push(e[0]);h+=`<div class="ex-box" dir="auto"><div style="font-weight:700;text-align:start">${i+1}) ${esc(e[0])}</div><details><summary>شوفي الحل</summary><div style="white-space:pre-line;margin-top:6px;text-align:start">${esc(e[1])}</div></details></div>`;});}
   if(x.mist&&x.mist.length) h+=`<h4 style="margin:12px 0 4px">⚠️ أخطاء بتتكرر</h4><ul class="ex-warn" dir="auto" style="padding:0 22px">${x.mist.map(s=>`<li dir="auto" style="text-align:start">${add(s)}</li>`).join('')}</ul>`;
-  const q=x.yt||((l.en||l.ar)+' '+(x.ytg||''));
-  h+=`<h4 style="margin:12px 0 4px">🎬 فيديو</h4>${(typeof videos!=='undefined'&&videos[lid]&&videos[lid].url)?videoBlock(lid):''}<a class="ex-yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">▶️ فيديوهات شرح الدرس على يوتيوب</a><div class="tiny muted">بيفتح بحث يوتيوب عن الدرس ده. اختاري فيديو من قناة تعليمية، ولو حبيتي واحد قولي لبابا يثبّته هنا.</div>`;
   h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="exGo">✏️ ابدئي التدريب</button><button class="btn ghost" id="exBack">رجوع</button></div>`;
   $('#lsBody').innerHTML=h;
   $('#exSay').onclick=e=>exSpeak(say,e.currentTarget);
@@ -1104,7 +1102,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='96f201e5366b',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='b8bd814d152e',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
