@@ -60,6 +60,7 @@ input:focus{outline:none;border-color:var(--brand)}
 .back{background:none;border:0;color:var(--brand);font:700 14px Cairo;cursor:pointer;padding:0;margin-bottom:8px}
 .subjhead{font-size:13px;font-weight:800;color:var(--muted);margin:14px 0 2px}
 .ex-step{margin:0;padding:0 22px;line-height:2}.ex-box{background:var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}.ex-box details summary{cursor:pointer;font-weight:700;color:var(--accent,#2563eb)}.ex-warn li{margin:4px 0}.ex-say{border:0;border-radius:999px;padding:8px 14px;font:700 14px Cairo;cursor:pointer;background:#fde68a}.ex-say.talk{background:#fca5a5}.ex-yt{display:inline-block;margin-top:6px;font-weight:700}
+@media print{body *{visibility:hidden!important}#vResult,#vResult *{visibility:visible!important}#vResult{position:absolute;inset:0 auto auto 0;width:100%}#vResult .share,#vResult .noprint,#rAgain,#rParent{display:none!important}#vResult .card{break-inside:auto;box-shadow:none;border:1px solid #ddd}#vResult .review{break-inside:avoid}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13.5px Cairo;cursor:pointer}
 .chip:hover{border-color:var(--brand);color:var(--brand)}
@@ -1018,15 +1019,17 @@ function renderResult(a){
     : `<div class="card"><h3>🎉 مفيش دروس ضعيفة يا ${esc(String(a.name||'').split(/\s+/)[0])}!</h3><p class="muted" style="margin:0">كل الدروس 60% أو أكتر. كمّلي تدريب على اللي لونه أصفر وهتبقي 100% 💯</p></div>`;
   const qmap=Object.fromEntries(QUESTIONS.map(q=>[q.id,q]));
   const rev=a.wrong.map(w=>{const q=qmap[w.id];if(!q)return'';const l=LMAP[q.l];
-    return `<div class="review${SMAP[l.subject].rtl?' arq':''}"><div class="tiny muted">${code(l)} · ${esc(l.ar)}</div><div class="q">${esc(q.q)}</div>${q.fig?`<div class="qfig">${q.fig}</div>`:''}<div class="ans">${SMAP[l.subject].rtl?'إجابتك':'Your answer'}: <span class="you">${esc(w.ans||'(no answer)')}</span> · ${SMAP[l.subject].rtl?'الصح':'Correct'}: <span class="cor">${esc(q.t==='mcq'?q.o[q.a]:q.a)}</span></div><div class="ans muted" style="margin-top:4px">${esc(q.e)}</div></div>`}).join('');
+    return `<div class="review${SMAP[l.subject].rtl?' arq':''}"><div class="tiny muted">${code(l)} · ${esc(l.ar)}</div><div class="q">${esc(q.q)}</div>${q.fig?`<div class="qfig">${q.fig}</div>`:''}<div class="ans">${SMAP[l.subject].rtl?'إجابتك':'Your answer'}: <span class="you">${esc(w.ans||'(no answer)')}</span> · ${SMAP[l.subject].rtl?'الصح':'Correct'}: <span class="cor">${esc(q.t==='mcq'?q.o[q.a]:q.a)}</span></div><div class="ans" style="margin-top:6px;background:#ecfdf5;border-radius:10px;padding:8px 10px;white-space:pre-line">💡 <b>${SMAP[l.subject].rtl?'ليه ده الصح':'Why'}:</b> ${esc(q.e)}</div></div>`}).join('');
   $('#vResult').innerHTML=`
     <div class="card"><div class="score">${ring(a.pct)}<div><h2>${esc(resultMsg(a))}</h2><div class="muted">${esc(modeName(a.mode))} · ${a.correct} من ${a.total} صح</div><div style="margin-top:8px"><span class="lvl ${L.c}">${L.t}</span></div></div></div></div>
+    <div class="row noprint" style="margin:0 0 12px"><button class="btn" id="rPdf">📄 احفظي النتيجة PDF</button></div>
+    ${a.wrong.length?`<div class="card" id="rWrong"><h3>❌ الأسئلة الغلط وشرح الصح (${a.wrong.length})</h3><p class="tiny muted" style="margin:0 0 8px">اقري كل سؤال: إجابتك، والإجابة الصح، وليه هي الصح.</p>${rev}</div>`:`<div class="card" id="rWrong"><h3>🎉 مفيش ولا سؤال غلط!</h3></div>`}
     <div class="card"><h3>النتيجة في كل درس</h3>${rows}</div>
     ${weakHtml}
-    ${a.wrong.length?`<div class="card"><h3>راجعي الأسئلة الغلط (${a.wrong.length})</h3>${rev}</div>`:''}
     <div class="card share"><h3>📲 ابعتي النتيجة لبابا</h3><p class="muted tiny" style="margin:0 0 10px">هيتفتح واتساب ومعاه رسالة النتيجة جاهزة، اختاري بابا وابعتي.</p>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText(a))}" target="_blank" rel="noopener">واتساب</a><button class="btn ghost" id="rCopy">نسخ النتيجة</button><span id="rCopyMsg" class="tiny muted"></span></div></div>
     <div class="row"><button class="btn" id="rAgain">اختبار تاني</button>${isParent?'<button class="btn ghost" id="rParent">عرض المتابعة</button>':''}</div>`;
+  $('#rPdf').onclick=()=>{const T=document.title;document.title=('نتيجة '+(a.name||'')+' - '+modeName(a.mode)+' - '+String(a.ts).slice(0,10)).replace(/[\\/:*?"<>|]/g,' ');try{window.print();}finally{setTimeout(()=>document.title=T,1500);}};
   $('#rAgain').onclick=()=>{ if(curSubj) openSubject(curSubj); else show('vHome'); };
   $('#rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(waText(a));$('#rCopyMsg').textContent='✓ اتنسخت';}catch(e){$('#rCopyMsg').textContent='النسخ مش متاح هنا، استخدمي زرار واتساب';}};
   if(isParent) $('#rParent').onclick=()=>{setTab('parent')};
@@ -1108,7 +1111,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='8349c9c20791',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='af03e0bd9abe',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
