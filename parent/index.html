@@ -122,7 +122,7 @@ function decode(k,text){const m=String(text).match(new RegExp(k.d.prefix+'-([A-Z
   return a;}
 function attemptsOf(k){const loc=LS.get(k.d.key+'_attempts',[]);const base=(k.d.track.results||[]).map(c=>{try{return decode(k,c)}catch(e){return null}}).filter(Boolean);
   return [...loc,...base.filter(b=>!loc.some(a=>a.id===b.id))].sort((x,y)=>x.ts<y.ts?-1:1);}
-function modeName(k,m){m=String(m||'');if(m==='rev:wk'||m==='WK')return 'مراجعة الأسبوع (مخلوطة)';
+function modeName(k,m){m=String(m||'');if(m==='rev:wk'||m==='WK')return 'مراجعة الأسبوع (مخلوطة)';if(m==='fix')return 'تدريب على غلطات الامتحان';
   if(k.id==='taleen'){if(m.startsWith('ALL:')){const s=k.SMAP[m.slice(4)];return (s?s.ar:'')+' · التحدي الكبير';}const l=k.LMAP[m];return l?k.SMAP[l.s].ar+' · '+l.ar:m;}
   if(m==='all'||m==='u1'||m==='u2')m='math:'+m;
   if(m.startsWith('L:')){const l=k.LMAP[m.slice(2)];return l?`${k.SMAP[l.s].ar} · تدريب <span class="code">${esc(l.code)}</span> ${esc(l.ar)}`:'تدريب';}
@@ -210,7 +210,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='4e00933d7df0',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='8e200069609f',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}

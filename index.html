@@ -777,7 +777,7 @@ function decodeAttempt(text){const m=String(text).match(/MP1-([A-Za-z0-9_-]+)/);
     total:t,correct:c,pct:Math.round(c/t*100),perLesson:per,wrong:(o.w||[]).filter(x=>typeof x==='string').slice(0,60).map(id=>({id,ans:''})),minutes:+o.mi||null,pig:o.g===0?0:undefined,via:'whatsapp'};}
 function waText(a){const lines=Object.keys(a.perLesson).sort().map(k=>{const x=a.perLesson[k];return `${code(LMAP[k])} ${LMAP[k].ar}: ${x.c}/${x.t}`;});
   return `نتيجة ${a.name} – ${modeName(a.mode)}\nالدرجة: ${a.correct}/${a.total} (${a.pct}%)\n${lines.join('\n')}\n\nالكود:\n${encodeAttempt(a)}`;}
-function modeName(m){ m=String(m||''); if(m==='rev:wk') return 'مراجعة الأسبوع (أسئلة مخلوطة)'; if(m==='all'||m==='u1'||m==='u2') m='math:'+m;
+function modeName(m){ m=String(m||''); if(m==='rev:wk') return 'مراجعة الأسبوع (أسئلة مخلوطة)'; if(m==='fix') return 'تدريب على غلطات الامتحان 🎯'; if(m==='all'||m==='u1'||m==='u2') m='math:'+m;
   if(m.startsWith('L:')){const l=LMAP[m.slice(2)];return l?`${SMAP[l.subject].ar} · تدريب درس ${code(l)} ${l.ar}`:'تدريب';}
   const [sj,part]=m.split(':'); const x=SMAP[sj]; if(!x) return m;
   return x.ar+' · '+(part==='all'?'امتحان شامل':part[0]==='t'?'امتحان تجريبي على الوحدة '+part.slice(1)+' (10 أسئلة)':'امتحان الوحدة '+part.slice(1)); }
@@ -921,6 +921,20 @@ function weekQs(){const last={};allAtt().filter(a=>!(a.minutes!=null&&a.total>0&
 function paintWeek(){const wk=allAtt().filter(a=>a.mode==='rev:wk'&&Date.now()-Date.parse(a.ts)<7*864e5).pop();
   $('#wkInfo').textContent=wk?`خلصتيها ✓ (${wk.correct}/${wk.total}). ممكن تعيديها بأسئلة تانية.`:'مطلوبة مرة في الأسبوع: أسئلة مخلوطة من كل اللي ذاكرتيه، وأكتر من الدروس اللي محتاجة تركيز.';}
 $('#wkBtn').onclick=()=>start('rev:wk');
+let FIXQS=[];
+// questions she got wrong last time she saw them (from the attempts on this device + WhatsApp codes)
+function weakIds(){const last={};allAtt().forEach(a=>{(a.wrong||[]).forEach(w=>last[w.id]=1);});
+  // a later attempt on the same lesson that was ≥85% clears that lesson's old mistakes
+  allAtt().forEach(a=>Object.entries(a.perLesson||{}).forEach(([lid,x])=>{if(x.t&&x.c/x.t>=0.85&&!(a.wrong||[]).length) Object.keys(last).forEach(id=>{const q=QUESTIONS.find(z=>z.id===id);if(q&&q.l===lid)delete last[id];});}));
+  return new Set(Object.keys(last));}
+function pickExam(qs,n){ // up to a third from old mistakes, then spread over the lessons
+  const w=weakIds(),old=shuffle(qs.filter(q=>w.has(q.id))).slice(0,Math.floor(n/3)),ids=new Set(old.map(q=>q.id));
+  const rest=pickTrial(qs.filter(q=>!ids.has(q.id)),n-old.length),ix=id=>LESSONS.findIndex(l=>l.id===id);
+  return [...old,...rest].sort((a,b)=>ix(a.l)-ix(b.l)); }
+// after an exam: practise the wrong questions + 2 more from every weak lesson
+function startFix(a){const W=new Set((a.wrong||[]).map(w=>w.id)),out=QUESTIONS.filter(q=>W.has(q.id));
+  Object.entries(a.perLesson||{}).forEach(([lid,x])=>{if(x.t&&x.c/x.t<0.85){shuffle(QUESTIONS.filter(q=>q.l===lid&&!W.has(q.id)&&(q.lv||1)<=LVL(lid))).slice(0,2).forEach(q=>out.push(q));}});
+  if(!out.length) return; FIXQS=out; start('fix');}
 const EXAM_MAX=60; // unit and full exams: a fixed number of questions, spread over all the lessons
 function pickTrial(qs,n){ // round-robin over the unit's lessons so every lesson gets a question
   const by={};shuffle(qs).forEach(q=>(by[q.l]=by[q.l]||[]).push(q));const ls=shuffle(Object.keys(by)),out=[];
@@ -931,13 +945,14 @@ function start(mode){
   let qs;
   if(mode==='rev:wk') qs=weekQs();
   else if(mode.startsWith('L:')) qs=QUESTIONS.filter(q=>q.l===mode.slice(2));
+  else if(mode==='fix') qs=FIXQS.slice();
   else { const [sj,part]=mode.split(':'); const un=part[0]==='t'?'u'+part.slice(1):part; qs=QUESTIONS.filter(q=>LMAP[q.l].subject===sj && (part==='all' || 'u'+LMAP[q.l].unit===un)); }
   qs=qs.filter(q=>{const L=LVL(q.l),v=q.lv||1;return v<=L && v>=L-1;});
   if(/^[a-z]+:t\d+$/i.test(mode)) qs=pickTrial(qs,10);
-  else if(/^[a-z]+:(u\d+|all)$/i.test(mode) && qs.length>EXAM_MAX) qs=pickTrial(qs,EXAM_MAX);
+  else if(/^[a-z]+:(u\d+|all)$/i.test(mode) && qs.length>EXAM_MAX) qs=pickExam(qs,EXAM_MAX);
   if(!qs.length){ show('vHome'); return; }
-  const practice = mode.startsWith('L:');
-  curSubj = practice ? LMAP[mode.slice(2)].subject : (SMAP[mode.split(':')[0]]?mode.split(':')[0]:null);
+  const practice = mode.startsWith('L:')||mode==='fix';
+  curSubj = mode==='fix' ? LMAP[qs[0].l].subject : practice ? LMAP[mode.slice(2)].subject : (SMAP[mode.split(':')[0]]?mode.split(':')[0]:null);
   qs = practice ? shuffle(qs) : qs.slice();
   S={mode,name,first:name.split(/\s+/)[0],practice,i:0,items:qs.map(q=>({q,order:q.t==='mcq'?lastAll(q,shuffle(q.o.map((_,k)=>k))):null,ans:null,checked:false})),t0:Date.now()};
   {const st=LS.get(SKEY,{}),v=pigVer(mode); if(!st[mode]||st[mode].v!==v){st[mode]={v,t0:S.t0};LS.set(SKEY,st);}}
@@ -1029,13 +1044,14 @@ function renderResult(a){
     return `<div class="review${SMAP[l.subject].rtl?' arq':''}"><div class="tiny muted">${code(l)} · ${esc(l.ar)}</div><div class="q">${esc(q.q)}</div>${q.fig?`<div class="qfig">${q.fig}</div>`:''}<div class="ans">${SMAP[l.subject].rtl?'إجابتك':'Your answer'}: <span class="you">${esc(w.ans||'(no answer)')}</span> · ${SMAP[l.subject].rtl?'الصح':'Correct'}: <span class="cor">${esc(q.t==='mcq'?q.o[q.a]:q.a)}</span></div><div class="ans" style="margin-top:6px;background:#ecfdf5;border-radius:10px;padding:8px 10px;white-space:pre-line">💡 <b>${SMAP[l.subject].rtl?'ليه ده الصح':'Why'}:</b> ${esc(q.e)}</div></div>`}).join('');
   $('#vResult').innerHTML=`
     <div class="card"><div class="score">${ring(a.pct)}<div><h2>${esc(resultMsg(a))}</h2><div class="muted">${esc(modeName(a.mode))} · ${a.correct} من ${a.total} صح</div><div style="margin-top:8px"><span class="lvl ${L.c}">${L.t}</span></div></div></div></div>
-    <div class="row noprint" style="margin:0 0 12px"><button class="btn" id="rPdf">📄 احفظي النتيجة PDF</button></div>
+    <div class="row noprint" style="margin:0 0 12px"><button class="btn" id="rPdf">📄 احفظي النتيجة PDF</button>${!String(a.mode).startsWith('L:')&&a.mode!=='fix'&&a.wrong.length?' <button class="btn" style="background:#16a34a" onclick="document.getElementById(\'rFix\').click()">🎯 تدريب على غلطاتك</button>':''}</div>
     ${a.wrong.length?`<div class="card" id="rWrong"><h3>❌ الأسئلة الغلط وشرح الصح (${a.wrong.length})</h3><p class="tiny muted" style="margin:0 0 8px">اقري كل سؤال: إجابتك، والإجابة الصح، وليه هي الصح.</p>${rev}</div>`:`<div class="card" id="rWrong"><h3>🎉 مفيش ولا سؤال غلط!</h3></div>`}
     <div class="card"><h3>النتيجة في كل درس</h3>${rows}</div>
     ${weakHtml}
     <div class="card share"><h3>📲 ابعتي النتيجة لبابا</h3><p class="muted tiny" style="margin:0 0 10px">هيتفتح واتساب ومعاه رسالة النتيجة جاهزة، اختاري بابا وابعتي.</p>
       <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText(a))}" target="_blank" rel="noopener">واتساب</a><button class="btn ghost" id="rCopy">نسخ النتيجة</button><span id="rCopyMsg" class="tiny muted"></span></div></div>
-    <div class="row"><button class="btn" id="rAgain">اختبار تاني</button>${isParent?'<button class="btn ghost" id="rParent">عرض المتابعة</button>':''}</div>`;
+    <div class="row">${!String(a.mode).startsWith('L:')&&a.mode!=='fix'&&a.wrong.length?'<button class="btn" id="rFix" style="background:#16a34a">🎯 تدريب على غلطاتك</button>':''}<button class="btn" id="rAgain">اختبار تاني</button>${isParent?'<button class="btn ghost" id="rParent">عرض المتابعة</button>':''}</div>`;
+  {const b=$('#rFix'); if(b) b.onclick=()=>startFix(a);}
   $('#rPdf').onclick=()=>{const T=document.title;document.title=('نتيجة '+(a.name||'')+' - '+modeName(a.mode)+' - '+String(a.ts).slice(0,10)).replace(/[\\/:*?"<>|]/g,' ');try{window.print();}finally{setTimeout(()=>document.title=T,1500);}};
   $('#rAgain').onclick=()=>{ if(curSubj) openSubject(curSubj); else show('vHome'); };
   $('#rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(waText(a));$('#rCopyMsg').textContent='✓ اتنسخت';}catch(e){$('#rCopyMsg').textContent='النسخ مش متاح هنا، استخدمي زرار واتساب';}};
@@ -1118,7 +1134,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='b3dd439a3ada',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='bf8647330289',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
