@@ -863,9 +863,9 @@ function openSubject(id){
   const qs=QUESTIONS.filter(q=>LMAP[q.l].subject===id), units=[...new Set(LESSONS.filter(l=>l.subject===id).map(l=>l.unit))].sort();
   $('#sjTitle').textContent=`${x.icon} ${x.ar} – ${x.en}`;
   const colors=['var(--u1)','var(--u2)','#14945A','#C2410C'];
-  let html=units.length>1?`<button class="mode" data-mode="${id}:all"><span class="tag" style="background:linear-gradient(90deg,var(--u1),var(--u2))">${esc(x.allTag||'UNIT '+units.join(' + '))}</span><b>امتحان شامل</b><span>كل الدروس – ${qs.length} سؤال. النتيجة في الآخر.</span></button>`:'';
+  let html=units.length>1?`<button class="mode" data-mode="${id}:all"><span class="tag" style="background:linear-gradient(90deg,var(--u1),var(--u2))">${esc(x.allTag||'UNIT '+units.join(' + '))}</span><b>امتحان شامل</b><span>من كل الدروس – ${Math.min(qs.length,EXAM_MAX)} سؤال. النتيجة في الآخر.</span></button>`:'';
   html+=units.map((u,i)=>{const un=(x.units||{})[u]||{};const n=qs.filter(q=>LMAP[q.l].unit===u).length;
-    return `<button class="mode" data-mode="${id}:t${u}"><span class="tag" style="background:#64748B">تجريبي</span><b>📝 امتحان تجريبي · الوحدة ${u}</b><span>10 أسئلة من كل دروس الوحدة · من غير فلوس · النتيجة والشرح في الآخر</span></button><button class="mode" data-mode="${id}:u${u}"><span class="tag" style="background:${colors[i%4]}">${esc(un.tag||'UNIT '+u)}</span><b>${esc((x.rtl?un.ar:un.en)||'Unit '+u)}</b><span>${esc((x.rtl?un.en:un.ar)||'')} – ${n} سؤال</span></button>`}).join('');
+    return `<button class="mode" data-mode="${id}:t${u}"><span class="tag" style="background:#64748B">تجريبي</span><b>📝 امتحان تجريبي · الوحدة ${u}</b><span>10 أسئلة من كل دروس الوحدة · من غير فلوس · النتيجة والشرح في الآخر</span></button><button class="mode" data-mode="${id}:u${u}"><span class="tag" style="background:${colors[i%4]}">${esc(un.tag||'UNIT '+u)}</span><b>${esc((x.rtl?un.ar:un.en)||'Unit '+u)}</b><span>${esc((x.rtl?un.en:un.ar)||'')} – ${Math.min(n,EXAM_MAX)} سؤال</span></button>`}).join('');
   $('#sjModes').innerHTML=html;
   $('#lessonChips').innerHTML=LESSONS.filter(l=>l.subject===id).map(l=>`<button class="chip" data-lesson="${l.id}"><span class="n">${code(l)}</span> <bdi>${esc(l.ar)}</bdi>${l.plan==='done'?' ✅':l.plan==='now'?' 📍':''}${(DATA.explain||{})[l.id]?' 📖':''}${(s=>`<span class="pill ${s.c}">${s.t}</span>`)(lessonState(l.id))}</button>`).join('');
   const hasPlan=LESSONS.some(l=>l.subject===id&&l.plan);
@@ -921,6 +921,7 @@ function weekQs(){const last={};allAtt().filter(a=>!(a.minutes!=null&&a.total>0&
 function paintWeek(){const wk=allAtt().filter(a=>a.mode==='rev:wk'&&Date.now()-Date.parse(a.ts)<7*864e5).pop();
   $('#wkInfo').textContent=wk?`خلصتيها ✓ (${wk.correct}/${wk.total}). ممكن تعيديها بأسئلة تانية.`:'مطلوبة مرة في الأسبوع: أسئلة مخلوطة من كل اللي ذاكرتيه، وأكتر من الدروس اللي محتاجة تركيز.';}
 $('#wkBtn').onclick=()=>start('rev:wk');
+const EXAM_MAX=60; // unit and full exams: a fixed number of questions, spread over all the lessons
 function pickTrial(qs,n){ // round-robin over the unit's lessons so every lesson gets a question
   const by={};shuffle(qs).forEach(q=>(by[q.l]=by[q.l]||[]).push(q));const ls=shuffle(Object.keys(by)),out=[];
   while(out.length<n&&ls.some(l=>by[l].length)) for(const l of ls){ if(out.length>=n) break; if(by[l].length) out.push(by[l].pop()); }
@@ -933,6 +934,7 @@ function start(mode){
   else { const [sj,part]=mode.split(':'); const un=part[0]==='t'?'u'+part.slice(1):part; qs=QUESTIONS.filter(q=>LMAP[q.l].subject===sj && (part==='all' || 'u'+LMAP[q.l].unit===un)); }
   qs=qs.filter(q=>{const L=LVL(q.l),v=q.lv||1;return v<=L && v>=L-1;});
   if(/^[a-z]+:t\d+$/i.test(mode)) qs=pickTrial(qs,10);
+  else if(/^[a-z]+:(u\d+|all)$/i.test(mode) && qs.length>EXAM_MAX) qs=pickTrial(qs,EXAM_MAX);
   if(!qs.length){ show('vHome'); return; }
   const practice = mode.startsWith('L:');
   curSubj = practice ? LMAP[mode.slice(2)].subject : (SMAP[mode.split(':')[0]]?mode.split(':')[0]:null);
@@ -1116,7 +1118,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='acf6daee1d21',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='b3dd439a3ada',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
