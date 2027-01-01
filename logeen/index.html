@@ -605,7 +605,14 @@ const TRACK = {
   {
    "d": "2026-12-31",
    "note": "لوجين دين – امتحان الوحدة 1: 28/29 (97%) في 26 دقيقة 👏 (حصالة: لحد 48 جنيه لو أول مرة تبدأه). الغلط الوحيد: «وإلى الجبال كيف نُصبت» ← 4 أسئلة تركيز على آيات التأمل في سورة الغاشية بالترتيب، وسؤال ترتيب (مستوى 2)، ونقطة في «ذاكري الأول» والشرح."
+  },
+  {
+   "d": "2027-01-01",
+   "note": "بابا وافق يحسب امتحان الوحدة 1 دين (28/29) في الحصالة رغم إنه كان اتفتح قبل كده ← 48 جنيه."
   }
+ ],
+ "pigOk": [
+  "amybug8xudjq1"
  ]
 }; // Claude's development plan: levels, update log, results received on WhatsApp
 const BUILTIN_VIDEOS = {}; // lesson id -> {url}, filled in by Claude when a video is ready
@@ -720,7 +727,7 @@ function pigWeek(ts){ return Math.floor((Date.parse(ts)+3*36e5-Date.UTC(2026,0,3
 function piggy(extra){ let list=allAtt(); if(extra&&!list.some(a=>a.id===extra.id)) list=[...list,extra];
   list=list.filter(a=>a.ts>=PIG_START&&a.ts<PIG_END&&a.total>0&&!(a.minutes!=null&&a.minutes*60/a.total<5)).sort((x,y)=>x.ts<y.ts?-1:1);
   const lastPaid={},items=[];
-  list.forEach(a=>{const m=String(a.mode||''); let ok; if(a.pig===0){items.push({a,amt:0,max:0,again:1});return;}
+  list.forEach(a=>{const m=String(a.mode||''); let ok; if(a.pig===0&&!(TRACK.pigOk||[]).includes(a.id)){items.push({a,amt:0,max:0,again:1});return;}
     if(m==='rev:wk'){ const w=pigWeek(a.ts); ok=lastPaid[m]!==w; if(ok) lastPaid[m]=w; }
     else { const prev=lastPaid[m]; const ups=pigLessons(m).flatMap(l=>LHIST[l]||[]);
       ok=prev==null||ups.some(u=>u>prev&&u<=a.ts); if(ok) lastPaid[m]=a.ts; }
@@ -1055,7 +1062,7 @@ if(STATIC){ const chk=()=>{ if(location.hash==='#parent' && !isParent) openPin()
 padding:10px 16px;background:#14945A;color:#fff;font:700 15px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px #0004;cursor:pointer;animation:updP 1.6s infinite}
 #updBtn small{font-weight:600;opacity:.9;font-size:12px}@keyframes updP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}</style>
 <button id="updBtn" type="button" dir="rtl">🔄 حدّث <small>فيه نسخة جديدة</small></button>
-<script>(function(){const BUILD='869b259eecb6',b=document.getElementById('updBtn');
+<script>(function(){const BUILD='474016666401',b=document.getElementById('updBtn');
 let newer=false;const busy=()=>!!document.querySelector('#vQuiz:not(.hide),#vPlay:not(.hide)'); // never offer a reload in the middle of a test
 const paint=()=>{b.style.display=newer&&!busy()?'flex':'none';};setInterval(paint,1500);
 async function chk(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;newer=!!(v&&v!==BUILD);paint();}catch(e){}}
